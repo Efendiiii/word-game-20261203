@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Foundry — forge words, stoke the furnace</title>
+<style>
+  :root {
+    --bg: #14100c;
+    --panel: #221a12;
+    --panel2: #2c2115;
+    --ink: #f5e9d3;
+    --muted: #b39b78;
+    --gold: #ffb02e;
+    --ember: #ff5a1f;
+    --tile: #3a2c1c;
+    --tile-hot: #6b3a12;
+    --tile-sel: #ffb02e;
+    --tile-sel-ink: #241503;
+    --line: #4a3823;
+    --good: #7ee081;
+    --bad: #ff7a6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 50% -10%, #3a2410 0%, var(--bg) 55%);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+  }
+  .app { width: 100%; max-width: 460px; }
+  header { text-align: center; margin-bottom: 10px; }
+  h1 {
+    margin: 0;
+    font-size: 34px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-shadow: 0 0 24px rgba(255, 176, 46, 0.35);
+  }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 6px;
+    text-align: center;
+  }
+  .stat .label { font-size: 11px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .stat .value { font-size: 24px; font-weight: 700; line-height: 1.1; }
+  .stat .value.urgent { color: var(--bad); }
+  .furnace { margin: 0 0 12px; }
+  .furnace .bar {
+    height: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .furnace .fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #7a2d05, var(--ember), var(--gold));
+    transition: width 0.3s ease;
+  }
+  .furnace .fill.armed { animation: pulse 0.8s infinite alternate; }
+  @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.6); } }
+  .furnace .flabel { font-size: 12px; color: var(--muted); margin-top: 4px; text-align: center; }
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .tile {
+    aspect-ratio: 1;
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--ink);
+    background: var(--tile);
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tile:hover { transform: scale(1.05); }
+  .tile.hot { background: var(--tile-hot); border-color: #8a5a1e; }
+  .tile.selected {
+    background: var(--tile-sel);
+    color: var(--tile-sel-ink);
+    border-color: #ffd98a;
+    transform: scale(1.08);
+  }
+  .tile.last { box-shadow: 0 0 0 3px rgba(255, 176, 46, 0.45); }
+  .tile.melted { animation: melt 0.45s ease forwards; }
+  @keyframes melt {
+    0% { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(0.2) rotate(40deg); opacity: 0; }
+  }
+  .tile.shake { animation: shake 0.3s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+  #current-word {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    background: var(--panel);
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    padding: 4px 10px;
+    word-break: break-all;
+  }
+  #current-word.empty { font-size: 14px; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+  .actions { display: flex; gap: 8px; margin-bottom: 10px; }
+  button.action {
+    flex: 1;
+    padding: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    cursor: pointer;
+  }
+  #forge-btn { background: var(--gold); color: #241503; border-color: #ffd98a; }
+  #forge-btn:disabled { background: #4a3a24; color: #8a7a5e; cursor: not-allowed; }
+  #clear-btn { background: var(--panel); color: var(--ink); }
+  #clear-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .message { min-height: 22px; text-align: center; font-size: 14px; margin-bottom: 10px; }
+  .message.good { color: var(--good); }
+  .message.bad { color: var(--bad); }
+  .message.forged-msg { color: var(--gold); font-weight: 700; }
+  .found {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+  .found h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .found ul { margin: 0; padding-left: 18px; font-size: 15px; }
+  .found li { margin: 2px 0; }
+  .found li.none { list-style: none; color: var(--muted); margin-left: -18px; }
+  .found li.forged { color: var(--gold); font-weight: 700; }
+  .rules { font-size: 13px; color: var(--muted); line-height: 1.55; margin-bottom: 12px; }
+  .rules b { color: var(--ink); }
+  #sound-btn {
+    display: block;
+    margin: 0 auto;
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 6, 3, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 10;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    background: var(--panel2);
+    border: 1px solid var(--gold);
+    border-radius: 16px;
+    padding: 28px 24px;
+    text-align: center;
+    max-width: 380px;
+    width: 100%;
+  }
+  .card h2 { margin: 0 0 4px; color: var(--gold); font-size: 26px; }
+  .card .big { font-size: 52px; font-weight: 800; line-height: 1; margin: 10px 0; }
+  .card ul { list-style: none; margin: 0 0 18px; padding: 0; font-size: 15px; line-height: 1.8; }
+  .card button {
+    padding: 12px 28px;
+    font-size: 16px;
+    font-weight: 700;
+    background: var(--gold);
+    color: #241503;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>WORD FOUNDRY</h1>
+    <p>Forge words from the grid. Stoke the furnace. Beat the clock.</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="stat"><div class="label">Time</div><div class="value" id="time">90s</div></div>
+    <div class="stat"><div class="label">Streak</div><div class="value" id="streak">x0</div></div>
+  </div>
+
+  <div class="furnace">
+    <div class="bar"><div class="fill" id="furnace-fill"></div></div>
+    <div class="flabel" id="furnace-label">Furnace 0/100</div>
+  </div>
+
+  <div id="grid" aria-label="Letter grid"></div>
+
+  <div id="current-word" class="empty">Tap letters to spell a word</div>
+
+  <div class="actions">
+    <button class="action" id="forge-btn" type="button">FORGE 🔨</button>
+    <button class="action" id="clear-btn" type="button">Clear</button>
+  </div>
+
+  <div class="message" id="message"></div>
+
+  <div class="found">
+    <h2>Words forged</h2>
+    <ul id="found-list"></ul>
+  </div>
+
+  <div class="rules">
+    <b>How to play:</b> tap tiles that touch — up, down, sideways or diagonal —
+    to spell a word of 3+ letters, then press FORGE (or Enter). Each tile can be
+    used once per word. A forged word <b>melts its tiles</b>: fresh letters rain
+    down from above. Rare letters are hotter — they stoke the <b>furnace</b>.
+    At 100 heat your next word is <b>FORGED for double points</b>. Chain valid
+    words without a miss to grow your <b>streak bonus</b>. 90 seconds. Backspace
+    undoes the last tile, Esc clears.
+  </div>
+
+  <button id="sound-btn" type="button">Sound: on</button>
+</div>
+
+<div class="overlay hidden" id="game-over">
+  <div class="card">
+    <h2>Time's up!</h2>
+    <div>The furnace cools.</div>
+    <div class="big" id="final-score">0</div>
+    <ul id="final-stats"></ul>
+    <button id="again-btn" type="button">Play again</button>
+  </div>
+</div>
+
+<script src="words.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
