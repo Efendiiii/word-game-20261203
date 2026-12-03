@@ -147,6 +147,36 @@ check("select after game over rejected", g9.select(0) === false);
 check("submit after game over rejected", g9.submit().ok === false && g9.submit().reason === "game-over");
 check("stats report status over", g9.stats().status === "over");
 
+console.log("== dead board + forged count ==");
+// A board of Q's has no playable word at all.
+const deadGrid = new Array(25).fill("Q");
+const gDead = new Game({ grid: deadGrid, rng: makeRng(11) });
+check("all-Q board has no playable word", gDead.findPlayableWord() === null);
+gDead._meltAndRefill([0, 1, 2]);
+check("dead board revived after melt/refill", gDead.findPlayableWord() !== null);
+// Fresh boards always start playable.
+let freshPlayable = true;
+for (let s = 1; s <= 20; s++) {
+  if (new Game({ rng: makeRng(s) }).findPlayableWord() === null) freshPlayable = false;
+}
+check("20 fresh boards all have a playable word", freshPlayable === true);
+// forgedCount tracks x2 words.
+const g10 = new Game({ grid: gridCat, rng: makeRng(12) });
+check("forgedCount starts at 0", g10.forgedCount === 0 && g10.stats().forged === 0);
+g10.furnace = 99;
+g10.select(0); g10.select(1); g10.select(2);
+g10.submit(); // CAT arms the forge; not itself doubled
+check("arming word does not count as forged", g10.forgedCount === 0);
+const f3 = g10.findPlayableWord();
+if (f3) {
+  f3.path.forEach((i) => g10.select(i));
+  const r3 = g10.submit();
+  check("forged word counted", r3.forged === true && g10.forgedCount === 1, r3);
+  check("stats report forged count", g10.stats().forged === 1);
+} else {
+  check("finder found a word to forge", false);
+}
+
 console.log("== full simulated playthrough ==");
 let totalScore = 0, totalWords = 0, forgedCount = 0, rounds = 0;
 for (let seed = 100; seed < 105; seed++) {

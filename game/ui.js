@@ -18,6 +18,7 @@
   var foundEl = document.getElementById("found-list");
   var forgeBtn = document.getElementById("forge-btn");
   var clearBtn = document.getElementById("clear-btn");
+  var hintBtn = document.getElementById("hint-btn");
   var soundBtn = document.getElementById("sound-btn");
   var overEl = document.getElementById("game-over");
   var finalScoreEl = document.getElementById("final-score");
@@ -87,6 +88,7 @@
     furnaceFill.classList.toggle("armed", game.forgedArmed);
     forgeBtn.disabled = word.length === 0 || game.status !== "playing";
     clearBtn.disabled = word.length === 0;
+    hintBtn.disabled = game.status !== "playing";
   }
 
   function renderFound() {
@@ -161,6 +163,20 @@
     render();
   }
 
+  // Hint: highlight one playable word's path (the word itself stays
+  // hidden — the player still has to read the letters). Free to use;
+  // it never changes the board.
+  function onHint() {
+    if (game.status !== "playing") return;
+    var found = game.findPlayableWord();
+    if (!found) {
+      showMessage("No word on this board — forge anything to melt tiles!", "bad");
+      return;
+    }
+    flashTiles(found.path, "hint");
+    showMessage("Hint: a " + found.word.length + "-letter word is hiding on the board.", "");
+  }
+
   function endGame() {
     clearInterval(timerId);
     var stats = game.stats();
@@ -169,7 +185,8 @@
       "<li>Words forged: <b>" + stats.words + "</b></li>" +
       "<li>Best word: <b>" + (stats.bestWord ? stats.bestWord.word + " (+" + stats.bestWord.points + ")" : "—") + "</b></li>" +
       "<li>Longest word: <b>" + (stats.longestWord || "—") + "</b></li>" +
-      "<li>Best streak: <b>" + stats.bestStreak + "</b></li>";
+      "<li>Best streak: <b>" + stats.bestStreak + "</b></li>" +
+      "<li>FORGED words (x2): <b>" + stats.forged + "</b></li>";
     overEl.classList.remove("hidden");
     showMessage("Time! The furnace cools.", "");
     render();
@@ -201,6 +218,7 @@
   // --- events --------------------------------------------------------------
   forgeBtn.addEventListener("click", onForge);
   clearBtn.addEventListener("click", onClear);
+  hintBtn.addEventListener("click", onHint);
   againBtn.addEventListener("click", newGame);
   soundBtn.addEventListener("click", function () {
     soundOn = !soundOn;

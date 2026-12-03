@@ -17,6 +17,16 @@
   var WORD_SET = {};
   for (var wi = 0; wi < WORDS.length; wi++) WORD_SET[WORDS[wi]] = true;
 
+  // Every proper prefix of every word in the book. The board search uses
+  // it to prune chains that can never become a word: without it, a board
+  // with no playable word costs a full 8-deep exhaustive search, which
+  // freezes the game for seconds every time a melt leaves a dead board.
+  var PREFIX_SET = {};
+  for (var pi = 0; pi < WORDS.length; pi++) {
+    var w = WORDS[pi];
+    for (var pl = 1; pl < w.length; pl++) PREFIX_SET[w.slice(0, pl)] = true;
+  }
+
   var SIZE = 5;               // grid is SIZE x SIZE
   var CELLS = SIZE * SIZE;    // 25
   var GAME_SECONDS = 90;
@@ -61,6 +71,9 @@
     // rng: function returning [0,1). Injectable so tests can be deterministic.
     this.rng = options.rng || Math.random;
     this.grid = options.grid ? options.grid.slice() : this._freshGrid();
+    // A fresh board must have a playable word; an injected test grid is
+    // left exactly as given, so tests can stage any board they need.
+    if (!options.grid) this._ensurePlayable();
     this.selected = [];          // indices, in tap order
     this.score = 0;
     this.streak = 0;             // consecutive valid words
@@ -69,6 +82,7 @@
     this.forgedArmed = false;    // next valid word scores x2
     this.wordsFound = [];        // { word, points, forged }
     this.bestWord = null;        // { word, points }
+    this.forgedCount = 0;        // FORGED (x2) words scored so far
     this.timeLeft = GAME_SECONDS;
     this.status = "playing";     // "playing" | "over"
     this.lastResult = null;      // last submit outcome, for the UI
@@ -177,6 +191,7 @@
     var points = base + lengthBonus(word.length) + streakBonus;
     var forged = this.forgedArmed;
     if (forged) points *= 2;
+    if (forged) this.forgedCount++;
 
     this.score += points;
     this.streak++;
@@ -227,6 +242,55 @@
         this.grid[r * SIZE + c] = kept[SIZE - 1 - r];
       }
     }
+    // A melt can leave a board with no playable word at all: the player
+    // could then only wait out the clock. Never ship a dead board.
+    this._ensurePlayable();
+  };
+
+  // Plant one random word from the wordbook onto a random walk of
+  // distinct adjacent cells, so the board is guaranteed playable.
+  // Returns false when no walk of that length could be found (rare on a
+  // 5x5 grid) or the wordbook is empty.
+  Game.prototype._plantWord = function () {
+    if (!WORDS.length) return false;
+    var word = WORDS[Math.floor(this.rng() * WORDS.length)];
+    var len = word.length;
+    var start = Math.floor(this.rng() * CELLS);
+    var path = [start];
+    var used = {};
+    used[start] = true;
+    var guard = 0;
+    while (path.length < len && guard < 100) {
+      guard++;
+      var last = path[path.length - 1];
+      var r = rowOf(last), c = colOf(last);
+      var neighbours = [];
+      for (var dr = -1; dr <= 1; dr++) {
+        for (var dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          var nr = r + dr, nc = c + dc;
+          if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
+          var nidx = nr * SIZE + nc;
+          if (!used[nidx]) neighbours.push(nidx);
+        }
+      }
+      if (neighbours.length === 0) break;
+      var next = neighbours[Math.floor(this.rng() * neighbours.length)];
+      used[next] = true;
+      path.push(next);
+    }
+    if (path.length < len) return false;
+    for (var i = 0; i < len; i++) this.grid[path[i]] = word[i];
+    return true;
+  };
+
+  // Guarantee the board has at least one playable word. Cheap in the
+  // common case (one search finds a word and we return); only a dead
+  // board pays for a plant.
+  Game.prototype._ensurePlayable = function () {
+    if (this.findPlayableWord()) return;
+    var guard = 0;
+    while (!this._plantWord() && guard < 10) guard++;
   };
 
   // Advance the clock by dt seconds. Returns true when the game just ended.
@@ -258,6 +322,7 @@
       bestWord: this.bestWord,
       longestWord: this.longestWord(),
       bestStreak: this.bestStreak,
+      forged: this.forgedCount,
       furnace: this.furnace,
       forgedArmed: this.forgedArmed,
       timeLeft: Math.ceil(this.timeLeft),
@@ -276,6 +341,7 @@
         return { word: word, path: path.slice() };
       }
       if (word.length >= 8) return null;
+      if (!PREFIX_SET[word]) return null; // dead chain: can never be a word
       var r = rowOf(idx), c = colOf(idx);
       for (var dr = -1; dr <= 1; dr++) {
         for (var dc = -1; dc <= 1; dc++) {

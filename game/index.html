@@ -103,6 +103,7 @@
     transform: scale(1.08);
   }
   .tile.last { box-shadow: 0 0 0 3px rgba(255, 176, 46, 0.45); }
+  .tile.hint { box-shadow: 0 0 0 3px rgba(126, 224, 129, 0.75); }
   .tile.melted { animation: melt 0.45s ease forwards; }
   @keyframes melt {
     0% { transform: scale(1.08); opacity: 1; }
@@ -144,6 +145,8 @@
   #forge-btn:disabled { background: #4a3a24; color: #8a7a5e; cursor: not-allowed; }
   #clear-btn { background: var(--panel); color: var(--ink); }
   #clear-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  #hint-btn { background: var(--panel); color: var(--ink); }
+  #hint-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .message { min-height: 22px; text-align: center; font-size: 14px; margin-bottom: 10px; }
   .message.good { color: var(--good); }
   .message.bad { color: var(--bad); }
@@ -232,6 +235,7 @@
 
   <div class="actions">
     <button class="action" id="forge-btn" type="button">FORGE 🔨</button>
+    <button class="action" id="hint-btn" type="button">Hint</button>
     <button class="action" id="clear-btn" type="button">Clear</button>
   </div>
 
@@ -248,7 +252,8 @@
     used once per word. A forged word <b>melts its tiles</b>: fresh letters rain
     down from above. Rare letters are hotter — they stoke the <b>furnace</b>.
     At 100 heat your next word is <b>FORGED for double points</b>. Chain valid
-    words without a miss to grow your <b>streak bonus</b>. 90 seconds. Backspace
+    words without a miss to grow your <b>streak bonus</b>. Stuck? <b>Hint</b>
+    highlights a word hiding on the board. 90 seconds. Backspace
     undoes the last tile, Esc clears.
   </div>
 
